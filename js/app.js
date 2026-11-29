@@ -16,7 +16,7 @@ var ROAK = (function () {
   /* Which build this page is. Bump BUILD on every change that goes live, and
      the stamp in the footer tells you at a glance whether the page you are
      looking at is the new one or a copy the browser kept. */
-  var BUILD = '5.0';
+  var BUILD = '5.1';
   var BUILD_DATE = '28 Nov 2026';
 
   var LS_KEY = 'roak.v2';          /* local cache of the shared tree */
@@ -1347,7 +1347,8 @@ var ROAK = (function () {
     ['topics', 'Topics'],
     ['ai', 'AI Chat'],
     ['code', 'Code'],
-    ['notes', 'Notes']
+    ['notes', 'Notes'],
+    ['pixel', 'Pixel']
   ];
 
   /* The one bar with apps, pinned to the top of the screen on every page.
@@ -1998,7 +1999,8 @@ var ROAK = (function () {
       ['topics', 'Topics', topics.length + ' thread' + (topics.length === 1 ? '' : 's'), 'one subject per thread'],
       ['ai', 'AI Chat', 'ask the AI', 'your own conversation'],
       ['code', 'Code', 'many languages', 'write and run code here'],
-      ['notes', 'Notes', notesCount() + ' note' + (notesCount() === 1 ? '' : 's'), 'write it down, keep it']
+      ['notes', 'Notes', notesCount() + ' note' + (notesCount() === 1 ? '' : 's'), 'write it down, keep it'],
+      ['pixel', 'Pixel', 'not poxel!', 'draw with big blocks']
     ];
     body += '<h2>Apps</h2>' +
       '<p class="small dim">Every app is also in the bar along the top of the screen.</p>' +
@@ -4300,6 +4302,132 @@ var ROAK = (function () {
     }
   }
 
+  /* ---------- Pixel: draw with big blocks ----------
+     A small grid of squares you tap to fill. It is an e-ink toy: one colour
+     at a time on a light panel, no animation, nothing to load. The picture
+     stays on this device, and the bar shows it as text you can paste anywhere
+     (that text is what "a pixel" means here: not poxel!). */
+
+  var PIX_KEY = 'roak.pixel';
+  var PIX_W = 16;
+  var PIX_H = 16;
+
+  function pixEmpty() {
+    var out = [];
+    for (var y = 0; y < PIX_H; y++) {
+      var row = [];
+      for (var x = 0; x < PIX_W; x++) { row.push(0); }
+      out.push(row);
+    }
+    return out;
+  }
+
+  function pixGet() {
+    var raw = '';
+    try { raw = window.localStorage.getItem(PIX_KEY) || ''; } catch (e) { raw = ''; }
+    if (!raw) { return pixEmpty(); }
+    try {
+      var g = JSON.parse(raw);
+      if (!g || g.length !== PIX_H) { return pixEmpty(); }
+      return g;
+    } catch (e) { return pixEmpty(); }
+  }
+
+  function pixPut(g) {
+    try { window.localStorage.setItem(PIX_KEY, JSON.stringify(g)); } catch (e) {}
+  }
+
+  /* the picture as text: # for a filled square, . for an empty one */
+  function pixText(g) {
+    var lines = [];
+    for (var y = 0; y < PIX_H; y++) {
+      var line = '';
+      for (var x = 0; x < PIX_W; x++) { line += (g[y][x] ? '#' : '.'); }
+      lines.push(line);
+    }
+    return lines.join('\n');
+  }
+
+  function pagePixel() {
+    var g = pixGet();
+    var y, x;
+    var body = '';
+    body += '<p class="small dim">Tap a square to fill it, tap again to empty it. ' +
+            '<b>Pixel, not poxel!</b> The picture stays on this device.</p>';
+
+    body += '<div class="pixgrid" id="pixgrid">';
+    for (y = 0; y < PIX_H; y++) {
+      body += '<div class="pixrow">';
+      for (x = 0; x < PIX_W; x++) {
+        body += '<a class="pix' + (g[y][x] ? ' on' : '') + '" href="#" ' +
+                'data-x="' + x + '" data-y="' + y + '" title="' + x + ',' + y + '"></a>';
+      }
+      body += '</div>';
+    }
+    body += '</div>';
+
+    body += '<a class="btn" href="#" id="pixclear">Clear the picture</a>';
+    body += '<a class="btn" href="#" id="pixcopy">Show it as text</a>';
+    body += '<h2>As text</h2>' +
+            '<pre class="out" id="pixtxt">' + esc(pixText(g)) + '</pre>' +
+            '<p class="small dim">Paste this anywhere: <b>#</b> is a filled square, ' +
+            '<b>.</b> is an empty one.</p>';
+
+    shell('Pixel', body);
+
+    function redraw() {
+      var grid = document.getElementById('pixgrid');
+      if (!grid) { return; }
+      var cells = grid.getElementsByTagName('a');
+      for (var i = 0; i < cells.length; i++) {
+        var cx = parseInt(cells[i].getAttribute('data-x'), 10);
+        var cy = parseInt(cells[i].getAttribute('data-y'), 10);
+        cells[i].className = 'pix' + (g[cy][cx] ? ' on' : '');
+      }
+      var t = document.getElementById('pixtxt');
+      if (t) { t.innerHTML = esc(pixText(g)); }
+    }
+
+    var grid2 = document.getElementById('pixgrid');
+    if (grid2) {
+      grid2.onclick = function (e) {
+        var el = e.target || e.srcElement;
+        if (!el || !el.getAttribute || el.getAttribute('data-x') === null) { return true; }
+        e.preventDefault();
+        var cx = parseInt(el.getAttribute('data-x'), 10);
+        var cy = parseInt(el.getAttribute('data-y'), 10);
+        g[cy][cx] = g[cy][cx] ? 0 : 1;
+        pixPut(g);
+        redraw();
+        return false;
+      };
+    }
+
+    var cl = document.getElementById('pixclear');
+    if (cl) {
+      cl.onclick = function (e) {
+        e.preventDefault();
+        if (!window.confirm('Clear the whole picture?')) { return false; }
+        g = pixEmpty();
+        pixPut(g);
+        redraw();
+        toast('Picture cleared');
+        return false;
+      };
+    }
+
+    var cp = document.getElementById('pixcopy');
+    if (cp) {
+      cp.onclick = function (e) {
+        e.preventDefault();
+        var t = document.getElementById('pixtxt');
+        if (t) { t.innerHTML = esc(pixText(g)); }
+        toast('The text is below the picture');
+        return false;
+      };
+    }
+  }
+
   function pageCode() {
     if (!signedIn()) {
       shell('Code', nameBox('the code app') + gateBox('code'));
@@ -4414,6 +4542,7 @@ var ROAK = (function () {
     else if (r === 'ai') { pageAi(); }
     else if (r === 'code') { pageCode(); }
     else if (r === 'notes') { pageNotes(); }
+    else if (r === 'pixel') { pagePixel(); }
     else if (r === 'favorites') { pageFavorites(); }
     else if (r === 'admin') { pageAdmin(); }
     else if (r === 'dm') { pageDm(qs('id'), ''); }
