@@ -1477,3 +1477,41 @@ select:focus {
   background: #0e1116;
   border-color: #0e1116;
 }
+
+/* ---------- Pixel's shades and the profile picture ---------- */
+.chips a.sh {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0 6px 6px 0;
+  min-height: 34px;
+}
+.chips a.sh.on {
+  outline: 3px solid #e8e6e1;
+  outline-offset: 2px;
+}
+.pixgrid {
+  overflow: auto;
+  margin-left: auto;
+  margin-right: auto;
+}
+.pixrow {
+  display: block;
+  width: auto;
+  white-space: nowrap;
+}
+.pix {
+  display: inline-block;
+  padding: 0;
+  margin: 0;
+  vertical-align: top;
+  border: 0;
+}
+.profart {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0;
+  overflow-x: auto;
+  white-space: pre;
+}
