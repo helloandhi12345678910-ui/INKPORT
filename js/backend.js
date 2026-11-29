@@ -12,7 +12,7 @@ window.ROAK_BACKEND = {
   /* The HQ's own server. A page opened from roak-hq.indevs.in (or from the
      Worker's address) finds the server by itself; this line makes the GitHub
      Pages copy talk to the same server too. */
-  url: 'https://roak-hq.indevs.in/api',
+  url: 'https://roak-hq.andysurfer66.workers.dev/api',
 
   /* the AI helper the AI Chat app asks (optional) */
   ai: ''
