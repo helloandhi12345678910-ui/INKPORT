@@ -1,4 +1,4 @@
-/* ROAKSTASAWD HQ — shared engine
+/* inkport HQ — shared engine
    Written for old browsers: ES5 only, no fetch, no arrow functions,
    no template literals, no let/const. Works on Kindle's experimental browser.
 
@@ -16,7 +16,7 @@ var ROAK = (function () {
   /* Which build this page is. Bump BUILD on every change that goes live, and
      the stamp in the footer tells you at a glance whether the page you are
      looking at is the new one or a copy the browser kept. */
-  var BUILD = '4.8';
+  var BUILD = '4.9';
   var BUILD_DATE = '28 Nov 2026';
 
   var LS_KEY = 'roak.v2';          /* local cache of the shared tree */
@@ -1452,7 +1452,7 @@ var ROAK = (function () {
       '<div id="favspace" style="height:0;margin:0;padding:0"></div>' +
       '<div class="bar">' + whoBar +
         '<div class="barlow">' +
-          '<a href="#home" class="barlink"><span class="bar-title">ROAKSTASAWD</span></a>' +
+          '<a href="#home" class="barlink"><span class="bar-title">inkport</span></a>' +
           (r === 'home' ? '' :
             '<a class="closer" href="#home" id="tocloser" title="Back to the HQ">&#10005;</a>') +
         '</div>' +
@@ -1462,7 +1462,7 @@ var ROAK = (function () {
         '<h1>' + esc(title) + '</h1>' +
         body +
         '<footer>' +
-          'ROAKSTASAWD HQ &middot; built for e-ink &middot; ' +
+          'inkport HQ &middot; built for e-ink &middot; ' +
           (cloudOn()
             ? 'accounts and posts are saved on the server.'
             : 'no backend set yet &mdash; posts stay on this device.') +
@@ -1843,11 +1843,11 @@ var ROAK = (function () {
   function discordBox() {
     return '<h2>Discord</h2>' +
       '<div class="box"><p class="small" style="margin:0 0 8px 0">' +
-        'The ROAKSTASAWD Discord is where the group chats off the HQ. ' +
+        'The inkport Discord is where the group chats off the HQ. ' +
         'Tap the button, or scan the code with a phone.' +
       '</p>' +
       '<a class="btn wide" href="' + DISCORD + '">Join the Discord</a>' +
-      '<img class="qr" src="img-discord.png" alt="QR code for the ROAKSTASAWD Discord">' +
+      '<img class="qr" src="img-discord.png" alt="QR code for the inkport Discord">' +
       '<p class="small dim" style="margin:8px 0 0 0">' + esc(DISCORD) + '</p>' +
       '</div>';
   }
@@ -3891,7 +3891,7 @@ var ROAK = (function () {
     javascript: 'var out = [];\nfor (var i = 1; i <= 15; i++) {\n  if (i % 15 === 0) out.push("FizzBuzz");\n  else if (i % 3 === 0) out.push("Fizz");\n  else if (i % 5 === 0) out.push("Buzz");\n  else out.push(i);\n}\nreturn out.join(" ");',
     html: '<h1>Hello from the HQ</h1>\n<p>A page made on a Kindle.</p>\n<style>\n  body { font-family: Helvetica, Arial, sans-serif; }\n  h1 { font-size: 20px; }\n</style>',
     css: 'body { font-family: Helvetica, Arial, sans-serif; }\nh1 { font-size: 20px; border-bottom: 3px solid #000; }\np { font-size: 16px; }',
-    json: '{\n  "name": "ROAKSTASAWD",\n  "kindle": true,\n  "members": 5\n}',
+    json: '{\n  "name": "inkport",\n  "kindle": true,\n  "members": 5\n}',
     python: 'total = 0\nfor n in range(1, 11):\n    total = total + n\nprint("The sum of 1 to 10 is " + str(total))',
     sql: 'SELECT name, at\nFROM accounts\nORDER BY at DESC;',
     text: 'Write anything here. The preview shows it as plain text.'
