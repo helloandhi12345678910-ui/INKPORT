@@ -16,7 +16,7 @@ var ROAK = (function () {
   /* Which build this page is. Bump BUILD on every change that goes live, and
      the stamp in the footer tells you at a glance whether the page you are
      looking at is the new one or a copy the browser kept. */
-  var BUILD = '4.9';
+  var BUILD = '5.0';
   var BUILD_DATE = '28 Nov 2026';
 
   var LS_KEY = 'roak.v2';          /* local cache of the shared tree */
@@ -1346,7 +1346,8 @@ var ROAK = (function () {
     ['pinboard', 'Pinboard'],
     ['topics', 'Topics'],
     ['ai', 'AI Chat'],
-    ['code', 'Code']
+    ['code', 'Code'],
+    ['notes', 'Notes']
   ];
 
   /* The one bar with apps, pinned to the top of the screen on every page.
@@ -1996,7 +1997,8 @@ var ROAK = (function () {
       ['pinboard', 'Pinboard', pins.length + ' pin' + (pins.length === 1 ? '' : 's'), 'the permanent board'],
       ['topics', 'Topics', topics.length + ' thread' + (topics.length === 1 ? '' : 's'), 'one subject per thread'],
       ['ai', 'AI Chat', 'ask the AI', 'your own conversation'],
-      ['code', 'Code', 'many languages', 'write and run code here']
+      ['code', 'Code', 'many languages', 'write and run code here'],
+      ['notes', 'Notes', notesCount() + ' note' + (notesCount() === 1 ? '' : 's'), 'write it down, keep it']
     ];
     body += '<h2>Apps</h2>' +
       '<p class="small dim">Every app is also in the bar along the top of the screen.</p>' +
@@ -4133,6 +4135,171 @@ var ROAK = (function () {
     }
   }
 
+  /* ---------- Notes: a pad of paper that stays on this device ----------
+     No server, no account needed, nothing sent anywhere. Each note is a title
+     and a body, kept in this browser's storage, so it is there again after a
+     reload and after the Kindle sleeps. Tapping a note opens it; the words are
+     saved as they are typed, so nothing is ever lost by walking away. */
+
+  var NOTE_KEY = 'roak.notes';
+  var noteDraft = { id: '', title: '', body: '' };
+
+  function notesAll() {
+    var raw = '';
+    try { raw = window.localStorage.getItem(NOTE_KEY) || ''; } catch (e) { raw = ''; }
+    if (!raw) { return []; }
+    try {
+      var v = JSON.parse(raw);
+      if (!v || v.length === undefined) { return []; }
+      return v;
+    } catch (e) { return []; }
+  }
+
+  function notesPut(arr) {
+    try { window.localStorage.setItem(NOTE_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function notesCount() {
+    return notesAll().length;
+  }
+
+  function noteById(id) {
+    var all = notesAll();
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].id === id) { return all[i]; }
+    }
+    return null;
+  }
+
+  /* the note on screen, newest first */
+  function notesListHtml() {
+    var all = notesAll();
+    if (!all.length) {
+      return '<div class="box tight"><p class="small dim" style="margin:0">' +
+        'Nothing written yet. Tap <b>New note</b> and start typing.</p></div>';
+    }
+    all.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    var h = '';
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i];
+      var line = (n.body || '').replace(/\s+/g, ' ').substring(0, 70);
+      h += '<a class="noterow" href="#notes?id=' + esc(n.id) + '">' +
+        '<span class="notetitle">' + esc(n.title || '(untitled)') + '</span>' +
+        '<span class="notemeta">' + esc(when(n.at)) +
+        (line ? ' &middot; ' + esc(line) : '') + '</span>' +
+      '</a>';
+    }
+    return h;
+  }
+
+  function pageNotes() {
+    var id = qs('id');
+    var body = '';
+
+    /* the list of notes, or the pad when one is open */
+    if (id) {
+      var n = noteById(id);
+      if (!n) {
+        body += '<div class="box tight"><p class="small" style="margin:0">' +
+          'That note is not here any more.</p></div>' +
+          '<a class="btn" href="#notes">Back to the notes</a>';
+        shell('Notes', body);
+        return;
+      }
+      body += '<div class="box">' +
+        '<label for="notetitle">Title</label>' +
+        '<input type="text" id="notetitle" maxlength="60" value="' + esc(n.title || '') + '">' +
+        '<label for="notebody">Note</label>' +
+        '<textarea class="notearea" id="notebody" spellcheck="true">' + esc(n.body || '') + '</textarea>' +
+        '<button class="btn" type="button" id="notesave">Save</button>' +
+        '<button class="btn" type="button" id="notedel">Delete this note</button>' +
+        '<a class="btn" href="#notes">Back to the notes</a>' +
+        '</div>' +
+        '<p class="small dim">Saved as you type, on this device only. ' +
+        'Nothing here goes to the server or to anyone else.</p>';
+      shell('Notes', body);
+      wireNoteOpen(n.id);
+      return;
+    }
+
+    body += '<p class="small dim">A pad that stays on this device. No account needed, ' +
+            'nothing is sent anywhere. Tap a note to open it.</p>';
+    body += '<a class="btn" href="#" id="notenew">New note</a>';
+    body += '<h2>Your notes (' + notesCount() + ')</h2>';
+    body += '<div class="box tight">' + notesListHtml() + '</div>';
+    shell('Notes', body);
+
+    var nb = document.getElementById('notenew');
+    if (nb) {
+      nb.onclick = function (e) {
+        e.preventDefault();
+        var all = notesAll();
+        var n = { id: newId('n'), title: '', body: '', at: (new Date()).getTime() };
+        all.push(n);
+        notesPut(all);
+        window.location.hash = 'notes?id=' + n.id;
+        render();
+        return false;
+      };
+    }
+  }
+
+  /* saving a note as it is typed: no button press needed, so nothing is lost */
+  function wireNoteOpen(id) {
+    var t = document.getElementById('notetitle');
+    var b = document.getElementById('notebody');
+    var last = { title: t ? t.value : '', body: b ? b.value : '' };
+
+    function saveNow() {
+      var all = notesAll();
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].id === id) {
+          all[i].title = t ? t.value : '';
+          all[i].body = b ? b.value : '';
+          all[i].at = (new Date()).getTime();
+        }
+      }
+      notesPut(all);
+    }
+
+    if (t) {
+      t.onkeyup = function () { last.title = t.value; saveNow(); };
+      t.onchange = function () { saveNow(); };
+    }
+    if (b) {
+      b.onkeyup = function () { last.body = b.value; saveNow(); };
+      b.onchange = function () { saveNow(); };
+    }
+
+    var sv = document.getElementById('notesave');
+    if (sv) {
+      sv.onclick = function (e) {
+        e.preventDefault();
+        saveNow();
+        toast('Note saved on this device');
+        return false;
+      };
+    }
+
+    var del = document.getElementById('notedel');
+    if (del) {
+      del.onclick = function (e) {
+        e.preventDefault();
+        if (!window.confirm('Delete this note? It cannot be undone.')) { return false; }
+        var all = notesAll();
+        var keep = [];
+        for (var i = 0; i < all.length; i++) {
+          if (all[i].id !== id) { keep.push(all[i]); }
+        }
+        notesPut(keep);
+        window.location.hash = 'notes';
+        render();
+        toast('Note deleted');
+        return false;
+      };
+    }
+  }
+
   function pageCode() {
     if (!signedIn()) {
       shell('Code', nameBox('the code app') + gateBox('code'));
@@ -4246,6 +4413,7 @@ var ROAK = (function () {
     else if (r === 'topics') { pageTopics(); }
     else if (r === 'ai') { pageAi(); }
     else if (r === 'code') { pageCode(); }
+    else if (r === 'notes') { pageNotes(); }
     else if (r === 'favorites') { pageFavorites(); }
     else if (r === 'admin') { pageAdmin(); }
     else if (r === 'dm') { pageDm(qs('id'), ''); }
