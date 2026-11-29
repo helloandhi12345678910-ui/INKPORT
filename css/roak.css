@@ -1447,3 +1447,33 @@ select:focus {
   white-space: pre-wrap;
   overflow-y: auto;
 }
+
+/* ---------- Pixel: a grid you tap ----------
+   Fixed-size squares in a table, so the grid can never spill off a narrow
+   Kindle screen. Each square is its own tap target; on e-ink a filled square
+   is solid and an empty one is the page behind it. */
+.pixgrid {
+  border: 2px solid #e8e6e1;
+  background: #e8e6e1;
+  padding: 2px;
+  margin: 0 0 12px 0;
+  overflow-x: auto;
+}
+.pixrow {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.pix {
+  display: table-cell;
+  height: 18px;
+  width: 6.25%;
+  background: #e8e6e1;
+  border: 1px solid #b9b4aa;
+  text-decoration: none;
+}
+.pix.on {
+  background: #0e1116;
+  border-color: #0e1116;
+}
