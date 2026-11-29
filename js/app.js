@@ -16,7 +16,7 @@ var ROAK = (function () {
   /* Which build this page is. Bump BUILD on every change that goes live, and
      the stamp in the footer tells you at a glance whether the page you are
      looking at is the new one or a copy the browser kept. */
-  var BUILD = '5.1';
+  var BUILD = '5.2';
   var BUILD_DATE = '28 Nov 2026';
 
   var LS_KEY = 'roak.v2';          /* local cache of the shared tree */
@@ -1348,7 +1348,8 @@ var ROAK = (function () {
     ['ai', 'AI Chat'],
     ['code', 'Code'],
     ['notes', 'Notes'],
-    ['pixel', 'Pixel']
+    ['pixel', 'Pixel'],
+    ['profile', 'Profile']
   ];
 
   /* The one bar with apps, pinned to the top of the screen on every page.
@@ -4308,97 +4309,166 @@ var ROAK = (function () {
      stays on this device, and the bar shows it as text you can paste anywhere
      (that text is what "a pixel" means here: not poxel!). */
 
-  var PIX_KEY = 'roak.pixel';
-  var PIX_W = 16;
-  var PIX_H = 16;
+  var PIX_KEY = 'roak.pixel.v2';
+  var SHADES = ['#e8e6e1', '#c9c5bd', '#a8a49c', '#87837c', '#66635d', '#45423d', '#232a34', '#0e1116'];
+  var PIX_SIZES = [16, 32, 64, 128];
 
-  function pixEmpty() {
+  function pixBlank(n) {
     var out = [];
-    for (var y = 0; y < PIX_H; y++) {
+    for (var y = 0; y < n; y++) {
       var row = [];
-      for (var x = 0; x < PIX_W; x++) { row.push(0); }
+      for (var x = 0; x < n; x++) { row.push(0); }
       out.push(row);
     }
     return out;
   }
 
-  function pixGet() {
+  function pixLoad() {
     var raw = '';
     try { raw = window.localStorage.getItem(PIX_KEY) || ''; } catch (e) { raw = ''; }
-    if (!raw) { return pixEmpty(); }
-    try {
-      var g = JSON.parse(raw);
-      if (!g || g.length !== PIX_H) { return pixEmpty(); }
-      return g;
-    } catch (e) { return pixEmpty(); }
+    var doc = { size: 16, grid: null };
+    if (raw) {
+      try {
+        var v = JSON.parse(raw);
+        if (v && v.grid && v.grid.length) { doc = v; }
+      } catch (e) {}
+    }
+    if (!doc.grid || doc.grid.length !== doc.size) { doc.grid = pixBlank(doc.size); }
+    return doc;
   }
 
-  function pixPut(g) {
-    try { window.localStorage.setItem(PIX_KEY, JSON.stringify(g)); } catch (e) {}
+  function pixSave(doc) {
+    try { window.localStorage.setItem(PIX_KEY, JSON.stringify(doc)); } catch (e) {}
   }
 
-  /* the picture as text: # for a filled square, . for an empty one */
-  function pixText(g) {
+  function pixTextOf(doc) {
+    var chars = ['.', ':', '-', '=', '+', '*', '#', '@'];
     var lines = [];
-    for (var y = 0; y < PIX_H; y++) {
+    for (var y = 0; y < doc.size; y++) {
       var line = '';
-      for (var x = 0; x < PIX_W; x++) { line += (g[y][x] ? '#' : '.'); }
+      for (var x = 0; x < doc.size; x++) {
+        var v = doc.grid[y][x] || 0;
+        line += chars[v] || '.';
+      }
       lines.push(line);
     }
     return lines.join('\n');
   }
 
-  function pagePixel() {
-    var g = pixGet();
-    var y, x;
-    var body = '';
-    body += '<p class="small dim">Tap a square to fill it, tap again to empty it. ' +
-            '<b>Pixel, not poxel!</b> The picture stays on this device.</p>';
+  /* an imported picture, shrunk to the grid: each square takes the average
+     brightness of the patch of the picture that falls on it */
+  function pixFromImage(img, n, done) {
+    var c = document.createElement('canvas');
+    c.width = n;
+    c.height = n;
+    var ctx = c.getContext('2d');
+    var side = Math.min(img.width, img.height);
+    var sx = (img.width - side) / 2;
+    var sy = (img.height - side) / 2;
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, n, n);
+    var data;
+    try { data = ctx.getImageData(0, 0, n, n).data; } catch (e) { done(null); return; }
+    var g = pixBlank(n);
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        var i = (y * n + x) * 4;
+        var r = data[i], gg = data[i + 1], b = data[i + 2];
+        var lum = (r * 299 + gg * 587 + b * 114) / 1000;
+        var shade = Math.round((255 - lum) / 255 * 7);
+        if (shade < 0) { shade = 0; }
+        if (shade > 7) { shade = 7; }
+        g[y][x] = shade;
+      }
+    }
+    done(g);
+  }
 
-    body += '<div class="pixgrid" id="pixgrid">';
-    for (y = 0; y < PIX_H; y++) {
+  function pagePixel() {
+    var doc = pixLoad();
+    var wantSize = parseInt(qs('size'), 10);
+    if (wantSize && wantSize !== doc.size) {
+      var okSize = false;
+      for (var si = 0; si < PIX_SIZES.length; si++) { if (PIX_SIZES[si] === wantSize) { okSize = true; } }
+      if (okSize) {
+        doc.size = wantSize;
+        doc.grid = pixBlank(wantSize);
+        pixSave(doc);
+      }
+    }
+    var n = doc.size;
+    var brush = parseInt(qs('shade'), 10);
+    if (isNaN(brush) || brush < 0 || brush > 7) { brush = 7; }
+    var body = '';
+
+    body += '<p class="small dim"><b>Pixel, not poxel!</b> Pick a shade, pick a size, tap squares to draw. ' +
+            'You can also bring a picture in and let it become pixels. Saved on this device.</p>';
+
+    /* the shades */
+    body += '<h2>Shade</h2><div class="chips" id="shades">';
+    for (var i = 0; i < SHADES.length; i++) {
+      body += '<a href="#pixel?shade=' + i + '" class="sh' + (i === brush ? ' on' : '') + '" ' +
+              'style="background:' + SHADES[i] + ';border-color:' + SHADES[i] + '" ' +
+              'title="shade ' + i + '">&nbsp;</a>';
+    }
+    body += '</div>';
+
+    /* the size */
+    body += '<h2>Size</h2><div class="chips" id="sizes">';
+    for (var z = 0; z < PIX_SIZES.length; z++) {
+      var sz = PIX_SIZES[z];
+      body += '<a href="#pixel?shade=' + brush + '&size=' + sz + '"' +
+              (sz === n ? ' class="on"' : '') + '>' + sz + ' &times; ' + sz + '</a>';
+    }
+    body += '</div>';
+
+    /* the grid: big sizes are drawn in a fixed box so the page stays put */
+    var cell = n > 64 ? 3 : (n > 32 ? 5 : 8);
+    body += '<div class="pixgrid" id="pixgrid" style="width:' + (n * (cell + 1) + 6) + 'px">';
+    for (var y = 0; y < n; y++) {
       body += '<div class="pixrow">';
-      for (x = 0; x < PIX_W; x++) {
-        body += '<a class="pix' + (g[y][x] ? ' on' : '') + '" href="#" ' +
-                'data-x="' + x + '" data-y="' + y + '" title="' + x + ',' + y + '"></a>';
+      for (var x = 0; x < n; x++) {
+        var v = doc.grid[y][x] || 0;
+        body += '<a class="pix" href="#" data-x="' + x + '" data-y="' + y + '" ' +
+                'style="background:' + SHADES[v] + ';width:' + cell + 'px;height:' + cell + 'px"></a>';
       }
       body += '</div>';
     }
     body += '</div>';
 
     body += '<a class="btn" href="#" id="pixclear">Clear the picture</a>';
-    body += '<a class="btn" href="#" id="pixcopy">Show it as text</a>';
-    body += '<h2>As text</h2>' +
-            '<pre class="out" id="pixtxt">' + esc(pixText(g)) + '</pre>' +
-            '<p class="small dim">Paste this anywhere: <b>#</b> is a filled square, ' +
-            '<b>.</b> is an empty one.</p>';
+    body += '<h2>Bring a picture in</h2>' +
+            '<div class="box"><p class="small" style="margin:0 0 8px 0">' +
+            'Pick a picture from this device. It is shrunk to the grid and turned into ' +
+            'the nearest shade. Nothing is uploaded: it all happens here.</p>' +
+            '<input type="file" id="pixfile" accept="image/*"></div>';
+    body += '<h2>As text</h2><pre class="out" id="pixtxt">' + esc(pixTextOf(doc)) + '</pre>';
+    body += '<p class="small dim"><b>@</b> is the darkest square, <b>.</b> the lightest. ' +
+            'Paste it anywhere.</p>';
 
     shell('Pixel', body);
 
-    function redraw() {
-      var grid = document.getElementById('pixgrid');
-      if (!grid) { return; }
-      var cells = grid.getElementsByTagName('a');
-      for (var i = 0; i < cells.length; i++) {
-        var cx = parseInt(cells[i].getAttribute('data-x'), 10);
-        var cy = parseInt(cells[i].getAttribute('data-y'), 10);
-        cells[i].className = 'pix' + (g[cy][cx] ? ' on' : '');
-      }
-      var t = document.getElementById('pixtxt');
-      if (t) { t.innerHTML = esc(pixText(g)); }
+    function paint(x, y, v) {
+      var rows = document.getElementById('pixgrid').getElementsByClassName('pixrow');
+      var row = rows[y];
+      if (!row) { return; }
+      var cells = row.getElementsByTagName('a');
+      var c = cells[x];
+      if (c) { c.style.background = SHADES[v]; }
     }
 
-    var grid2 = document.getElementById('pixgrid');
-    if (grid2) {
-      grid2.onclick = function (e) {
+    var grid = document.getElementById('pixgrid');
+    if (grid) {
+      grid.onclick = function (e) {
         var el = e.target || e.srcElement;
         if (!el || !el.getAttribute || el.getAttribute('data-x') === null) { return true; }
         e.preventDefault();
         var cx = parseInt(el.getAttribute('data-x'), 10);
         var cy = parseInt(el.getAttribute('data-y'), 10);
-        g[cy][cx] = g[cy][cx] ? 0 : 1;
-        pixPut(g);
-        redraw();
+        doc.grid[cy][cx] = (doc.grid[cy][cx] === brush) ? 0 : brush;
+        pixSave(doc);
+        paint(cx, cy, doc.grid[cy][cx]);
+        var t = document.getElementById('pixtxt');
+        if (t) { t.innerHTML = esc(pixTextOf(doc)); }
         return false;
       };
     }
@@ -4408,21 +4478,125 @@ var ROAK = (function () {
       cl.onclick = function (e) {
         e.preventDefault();
         if (!window.confirm('Clear the whole picture?')) { return false; }
-        g = pixEmpty();
-        pixPut(g);
-        redraw();
+        doc.grid = pixBlank(doc.size);
+        pixSave(doc);
+        render();
         toast('Picture cleared');
         return false;
       };
     }
 
-    var cp = document.getElementById('pixcopy');
-    if (cp) {
-      cp.onclick = function (e) {
+    var fi = document.getElementById('pixfile');
+    if (fi) {
+      fi.onchange = function () {
+        var f = fi.files && fi.files[0];
+        if (!f) { return; }
+        var fr = new FileReader();
+        fr.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            pixFromImage(img, doc.size, function (g) {
+              if (!g) { toast('That picture could not be read'); return; }
+              doc.grid = g;
+              pixSave(doc);
+              render();
+              toast('Picture turned into pixels');
+            });
+          };
+          img.onerror = function () { toast('That picture could not be opened'); };
+          img.src = fr.result;
+        };
+        fr.readAsDataURL(f);
+      };
+    }
+  }
+
+  /* ---------- a profile: a name, a picture, a few words ----------
+     The picture is the member's own Pixel art, kept on this device; the words
+     are kept here too. Nothing about anyone else is shown. */
+  var PROF_KEY = 'roak.profile';
+
+  function profGet() {
+    var raw = '';
+    try { raw = window.localStorage.getItem(PROF_KEY) || ''; } catch (e) { raw = ''; }
+    if (!raw) { return { art: '', about: '' }; }
+    try {
+      var v = JSON.parse(raw);
+      return { art: v.art || '', about: v.about || '' };
+    } catch (e) { return { art: '', about: '' }; }
+  }
+
+  function profSave(p) {
+    try { window.localStorage.setItem(PROF_KEY, JSON.stringify(p)); } catch (e) {}
+  }
+
+  function pageProfile() {
+    var who = me();
+    if (!who) {
+      shell('Profile', nameBox('a profile') + gateBox('a profile'));
+      wireStart();
+      return;
+    }
+    var p = profGet();
+    var body = '';
+    body += '<p class="small dim">Your name on the HQ is <b>' + esc(who) + '</b>. ' +
+            'The picture and the words below stay on this device.</p>';
+    body += '<div class="box">' +
+      '<h2 style="margin-top:0">Picture</h2>' +
+      (p.art
+        ? '<pre class="out profart">' + esc(p.art) + '</pre>'
+        : '<p class="small dim">No picture yet.</p>') +
+      '<a class="btn" href="#" id="profuse">Use my Pixel art</a>' +
+      '<a class="btn" href="#pixel">Draw something in Pixel</a>' +
+      '<a class="btn" href="#" id="profclear">Remove the picture</a>' +
+      '</div>';
+    body += '<div class="box">' +
+      '<label for="profabout">About you</label>' +
+      '<textarea class="notearea" id="profabout" maxlength="400" ' +
+      'style="min-height:140px">' + esc(p.about) + '</textarea>' +
+      '<button class="btn" type="button" id="profsave">Save</button>' +
+      '</div>';
+    shell('Profile', body);
+
+    var use = document.getElementById('profuse');
+    if (use) {
+      use.onclick = function (e) {
         e.preventDefault();
-        var t = document.getElementById('pixtxt');
-        if (t) { t.innerHTML = esc(pixText(g)); }
-        toast('The text is below the picture');
+        var doc = pixLoad();
+        var art = pixTextOf(doc);
+        p.art = art;
+        profSave(p);
+        render();
+        toast('Your Pixel art is now your picture');
+        return false;
+      };
+    }
+    var rc = document.getElementById('profclear');
+    if (rc) {
+      rc.onclick = function (e) {
+        e.preventDefault();
+        p.art = '';
+        profSave(p);
+        render();
+        toast('Picture removed');
+        return false;
+      };
+    }
+    var ab = document.getElementById('profabout');
+    var sv = document.getElementById('profsave');
+    function keep() {
+      p.about = ab ? ab.value : '';
+      profSave(p);
+    }
+    if (ab) {
+      ab.onkeyup = keep;
+      ab.onchange = keep;
+    }
+    if (sv) {
+      sv.onclick = function (e) {
+        e.preventDefault();
+        keep();
+        toast('Profile saved on this device');
         return false;
       };
     }
@@ -4543,6 +4717,7 @@ var ROAK = (function () {
     else if (r === 'code') { pageCode(); }
     else if (r === 'notes') { pageNotes(); }
     else if (r === 'pixel') { pagePixel(); }
+    else if (r === 'profile') { pageProfile(); }
     else if (r === 'favorites') { pageFavorites(); }
     else if (r === 'admin') { pageAdmin(); }
     else if (r === 'dm') { pageDm(qs('id'), ''); }
