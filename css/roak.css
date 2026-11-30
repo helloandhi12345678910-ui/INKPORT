@@ -1515,3 +1515,13 @@ select:focus {
   overflow-x: auto;
   white-space: pre;
 }
+
+/* ---------- the inkport logo in the app bar ---------- */
+.barlogo {
+  width: 30px;
+  height: auto;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  vertical-align: middle;
+}
