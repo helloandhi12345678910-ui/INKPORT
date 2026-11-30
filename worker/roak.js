@@ -25,7 +25,7 @@ var BRANCH = 'main';
 var CACHE_MS = 20000;          /* how long a fetched file is kept */
 var HEAD_MS = 20000;           /* how long the branch's commit is remembered */
 var SITE_PATHS = ['index.html', 'css/roak.css', 'js/app.js', 'js/backend.js',
-                  'img-bg.png', 'img-discord.png',
+                  'img-bg.png', 'img-discord.png', 'img/logo.png',
                   'README.md', 'BACKEND.md', 'SECURITY.md', 'DEPLOY.md',
                   'SUBDOMAIN.md', 'DUCKDNS.md', '.nojekyll'];
 var cache = {};                /* path -> { text, at } */
