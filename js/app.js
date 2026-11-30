@@ -16,7 +16,7 @@ var ROAK = (function () {
   /* Which build this page is. Bump BUILD on every change that goes live, and
      the stamp in the footer tells you at a glance whether the page you are
      looking at is the new one or a copy the browser kept. */
-  var BUILD = '5.2';
+  var BUILD = '5.3';
   var BUILD_DATE = '28 Nov 2026';
 
   var LS_KEY = 'roak.v2';          /* local cache of the shared tree */
@@ -1455,7 +1455,7 @@ var ROAK = (function () {
       '<div id="favspace" style="height:0;margin:0;padding:0"></div>' +
       '<div class="bar">' + whoBar +
         '<div class="barlow">' +
-          '<a href="#home" class="barlink"><span class="bar-title">inkport</span></a>' +
+          '<a href="#home" class="barlink"><img class="barlogo" src="img/logo.png?v=5.2" alt="inkport"></a>' +
           (r === 'home' ? '' :
             '<a class="closer" href="#home" id="tocloser" title="Back to the HQ">&#10005;</a>') +
         '</div>' +
